@@ -1,214 +1,75 @@
-
-package com.example.marriagehall.service;
+package com.example.marriagehall.controller;
 
 import com.example.marriagehall.dto.HallBookingDTO;
-import com.example.marriagehall.entity.MarriageHallBooking;
-import com.example.marriagehall.exception.BadRequestException;
-import com.example.marriagehall.exception.BookingConflictException;
-import com.example.marriagehall.exception.ResourceNotFoundException;
-import com.example.marriagehall.repository.MarriageHallRepository;
-
-import org.springframework.stereotype.Service;
-import org.springframework.transaction.annotation.Transactional;
+import com.example.marriagehall.service.MarriageHallService;
+import jakarta.validation.Valid;
+import org.springframework.format.annotation.DateTimeFormat;
+import org.springframework.http.HttpStatus;
+import org.springframework.http.ResponseEntity;
+import org.springframework.web.bind.annotation.*;
 
 import java.time.LocalDate;
 import java.util.List;
-import java.util.Set;
+import java.util.Map;
 
-@Service
-@Transactional
-public class MarriageHallServiceImpl implements MarriageHallService {
+@RestController
+@RequestMapping("/api/v1/hallbookings")
+public class MarriageHallController {
 
-    private static final Set<String> STATUSES =
-            Set.of("CONFIRMED", "PENDING", "CANCELLED");
+    private final MarriageHallService service;
 
-    private final MarriageHallRepository repository;
-
-    public MarriageHallServiceImpl(MarriageHallRepository repository) {
-        this.repository = repository;
+    public MarriageHallController(MarriageHallService service) {
+        this.service = service;
     }
 
-    @Override
-    public HallBookingDTO create(HallBookingDTO dto) {
-        validateBusinessRules(dto, null, true);
-
-        MarriageHallBooking entity = new MarriageHallBooking();
-        copyToEntity(dto, entity);
-
-        return toDto(repository.save(entity));
+    @PostMapping
+    public ResponseEntity<HallBookingDTO> create(@Valid @RequestBody HallBookingDTO dto) {
+        return ResponseEntity.status(HttpStatus.CREATED).body(service.create(dto));
     }
 
-    @Override
-    @Transactional(readOnly = true)
-    public List<HallBookingDTO> getAll() {
-        return repository.findAll()
-                .stream()
-                .map(this::toDto)
-                .toList();
+    @GetMapping
+    public ResponseEntity<List<HallBookingDTO>> getAll() {
+        return ResponseEntity.ok(service.getAll());
     }
 
-    @Override
-    @Transactional(readOnly = true)
-    public HallBookingDTO getById(Integer id) {
-        return toDto(find(id));
+    /** Next booking ID that will be assigned (shown on the New booking form). */
+    @GetMapping("/next-id")
+    public ResponseEntity<Map<String, Integer>> nextId() {
+        return ResponseEntity.ok(Map.of("nextId", service.nextId()));
     }
 
-    @Override
-    public HallBookingDTO update(Integer id, HallBookingDTO dto) {
-        MarriageHallBooking existing = find(id);
-
-        boolean dateChanged =
-                !dto.getEventDate().equals(existing.getEventDate());
-
-        validateBusinessRules(dto, id, dateChanged);
-
-        copyToEntity(dto, existing);
-
-        return toDto(repository.save(existing));
+    @GetMapping("/{id}")
+    public ResponseEntity<HallBookingDTO> getById(@PathVariable Integer id) {
+        return ResponseEntity.ok(service.getById(id));
     }
 
-    // Calculate the next displayed booking ID
-    @Override
-    @Transactional(readOnly = true)
-    public Integer nextId() {
-        return repository.findAll()
-                .stream()
-                .map(MarriageHallBooking::getBookingId)
-                .max(Integer::compare)
-                .orElse(0) + 1;
+    @PutMapping("/{id}")
+    public ResponseEntity<HallBookingDTO> update(@PathVariable Integer id, @Valid @RequestBody HallBookingDTO dto) {
+        return ResponseEntity.ok(service.update(id, dto));
     }
 
-    @Override
-    public void delete(Integer id) {
-        repository.delete(find(id));
+    @DeleteMapping("/{id}")
+    public ResponseEntity<Void> delete(@PathVariable Integer id) {
+        service.delete(id);
+        return ResponseEntity.noContent().build();
     }
 
-    @Override
-    @Transactional(readOnly = true)
-    public List<HallBookingDTO> reportByDates(
-            LocalDate start, LocalDate end) {
+    // ---------------- Reports ----------------
 
-        if (start == null || end == null) {
-            throw new BadRequestException(
-                    "Both start and end dates are required");
-        }
-
-        if (end.isBefore(start)) {
-            throw new BadRequestException(
-                    "End date must not be before start date");
-        }
-
-        return repository.findByEventDateBetween(start, end)
-                .stream()
-                .map(this::toDto)
-                .toList();
+    @GetMapping("/reports/dates")
+    public ResponseEntity<List<HallBookingDTO>> byDates(
+            @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate start,
+            @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate end) {
+        return ResponseEntity.ok(service.reportByDates(start, end));
     }
 
-    @Override
-    @Transactional(readOnly = true)
-    public List<HallBookingDTO> reportByCapacity(
-            Integer minCapacity) {
-
-        if (minCapacity == null || minCapacity < 0) {
-            throw new BadRequestException(
-                    "minCapacity must be zero or more");
-        }
-
-        return repository.findByHallCapacityGreaterThanEqual(minCapacity)
-                .stream()
-                .map(this::toDto)
-                .toList();
+    @GetMapping("/reports/capacity")
+    public ResponseEntity<List<HallBookingDTO>> byCapacity(@RequestParam Integer minCapacity) {
+        return ResponseEntity.ok(service.reportByCapacity(minCapacity));
     }
 
-    @Override
-    @Transactional(readOnly = true)
-    public List<HallBookingDTO> reportByStatus(String status) {
-
-        if (status == null ||
-                !STATUSES.contains(status.trim().toUpperCase())) {
-
-            throw new BadRequestException(
-                    "Status must be CONFIRMED, PENDING or CANCELLED");
-        }
-
-        return repository.findByBookingStatusIgnoreCase(status.trim())
-                .stream()
-                .map(this::toDto)
-                .toList();
-    }
-
-    // ---------- Helper methods ----------
-
-    private void validateBusinessRules(
-            HallBookingDTO dto,
-            Integer excludeId,
-            boolean checkFutureDate) {
-
-        if (checkFutureDate &&
-                !dto.getEventDate().isAfter(LocalDate.now())) {
-
-            throw new BadRequestException(
-                    "Event date must be a future date");
-        }
-
-        if (dto.getHallCapacity() <= 50) {
-            throw new BadRequestException(
-                    "Hall capacity must be greater than 50");
-        }
-
-        if (dto.getRentAmount().signum() <= 0) {
-            throw new BadRequestException(
-                    "Rent amount must be greater than 0");
-        }
-
-        boolean willBeActive =
-                !"CANCELLED".equalsIgnoreCase(dto.getBookingStatus());
-
-        if (willBeActive &&
-                repository.existsConflict(
-                        dto.getHallName().trim(),
-                        dto.getEventDate(),
-                        excludeId)) {
-
-            throw new BookingConflictException(
-                    "'" + dto.getHallName().trim()
-                    + "' is already booked on "
-                    + dto.getEventDate());
-        }
-    }
-
-    private MarriageHallBooking find(Integer id) {
-        return repository.findById(id)
-                .orElseThrow(() ->
-                        new ResourceNotFoundException(
-                                "Booking with ID " + id + " not found"));
-    }
-
-    private void copyToEntity(
-            HallBookingDTO dto,
-            MarriageHallBooking entity) {
-
-        entity.setCustomerName(dto.getCustomerName().trim());
-        entity.setHallName(dto.getHallName().trim());
-        entity.setEventDate(dto.getEventDate());
-        entity.setHallCapacity(dto.getHallCapacity());
-        entity.setRentAmount(dto.getRentAmount());
-        entity.setBookingStatus(
-                dto.getBookingStatus().trim().toUpperCase());
-    }
-
-    private HallBookingDTO toDto(MarriageHallBooking entity) {
-
-        HallBookingDTO dto = new HallBookingDTO();
-
-        dto.setBookingId(entity.getBookingId());
-        dto.setCustomerName(entity.getCustomerName());
-        dto.setHallName(entity.getHallName());
-        dto.setEventDate(entity.getEventDate());
-        dto.setHallCapacity(entity.getHallCapacity());
-        dto.setRentAmount(entity.getRentAmount());
-        dto.setBookingStatus(entity.getBookingStatus());
-
-        return dto;
+    @GetMapping("/reports/status")
+    public ResponseEntity<List<HallBookingDTO>> byStatus(@RequestParam String status) {
+        return ResponseEntity.ok(service.reportByStatus(status));
     }
 }
