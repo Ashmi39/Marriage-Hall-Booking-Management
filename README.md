@@ -95,7 +95,7 @@ Deployed Website: https://marriage-hall-booking-management.onrender.com
 ## Screenshots
 
 ### Home Page
-[Home Page]<img width="1344" height="624" alt="Screenshot 2026-11-29 213243" src="https://github.com/user-attachments/assets/097981ec-329b-4aa2-a506-b2501363e8ce" />
+<img width="1344" height="624" alt="Screenshot 2026-11-29 213243" src="https://github.com/user-attachments/assets/097981ec-329b-4aa2-a506-b2501363e8ce" />
 
 ### Add New Booking
 [Add New Booking]<img width="1319" height="634" alt="Screenshot 2026-11-29 213047" src="https://github.com/user-attachments/assets/802264b8-2f7f-4e04-94fb-e52ff9ff142d" />
