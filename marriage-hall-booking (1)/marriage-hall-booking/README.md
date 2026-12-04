@@ -1,32 +1,25 @@
 # Marriage Hall Booking Management System
 
-A full-stack web application for managing marriage hall reservations. A **Spring Boot REST API** stores data in **MySQL** through Spring Data JPA, and a multi-page **HTML5 + Bootstrap 5 + Vanilla JavaScript** frontend lets staff add, view, edit, delete and report on bookings.
+A full-stack web application for managing marriage hall reservations. It has a **Spring Boot REST API** with **MySQL** persistence and a multi-page **HTML5 + Bootstrap 5 + Vanilla JavaScript** frontend.
 
-## Overview
+## Features
 
-Marriage halls need to record who has booked which hall, on which date, for how many guests and at what rent, and they must avoid booking the same hall twice on one day. This project does that. Each booking gets an auto-generated Booking ID, which is shown on the new booking form (as the next ID) and on the confirmation page after saving.
+- Create, view, edit and delete hall bookings
+- The next booking ID is shown on the new booking form, and the saved ID is shown on the confirmation page
+- Double-booking prevention for the same hall and date (cancelled bookings don't block a date)
+- Reports by event date range, minimum hall capacity, and booking status
+- Search on the bookings list and counts on the dashboard
+- Delete confirmation, status badges, form validation and clear error messages
+- Responsive layout that works on desktop and mobile
 
-## Key Features
+## Tech stack
 
-- Create, view, edit and delete hall bookings (full CRUD)
-- Separate pages for each operation (dashboard, list, add, edit, details, reports)
-- Next Booking ID shown on the New Booking form; saved ID shown on the confirmation page
-- Double-booking prevention: the same hall cannot have two active bookings on the same date (cancelled bookings do not block a date)
-- Reports by event date range, minimum hall capacity and booking status
-- Search box on the bookings list; booking counts on the dashboard
-- Delete confirmation pop-up, coloured status badges, and clear success and error alerts
-- Validation on both the form (browser) and the server (Bean Validation and service rules)
-- Responsive layout for desktop and mobile
-
-## Technologies Used
-
-| Area | Technology |
+| Layer | Technology |
 |---|---|
-| Frontend | HTML5, CSS3, Bootstrap 5, Vanilla JavaScript (`fetch()` API, `URLSearchParams`) |
-| Backend | Java 17, Spring Boot 3, Spring Web (REST), Spring Data JPA (Hibernate), Bean Validation |
+| Frontend | HTML5, CSS3, Bootstrap 5, Vanilla JavaScript (`fetch()` API) |
+| Backend | Java 17, Spring Boot 3, Spring Web, Spring Data JPA, Bean Validation |
 | Database | MySQL 8 |
 | Build tool | Maven |
-| Tools | Git and GitHub, MySQL Workbench, VS Code or IntelliJ, Postman or curl |
 
 ## Architecture
 
@@ -34,10 +27,10 @@ Marriage halls need to record who has booked which hall, on which date, for how 
 Browser (HTML / Bootstrap / JS)
         |  JSON over HTTP
         v
-MarriageHallController -> MarriageHallService / Impl -> MarriageHallRepository -> MySQL
+MarriageHallController  ->  MarriageHallService / Impl  ->  MarriageHallRepository  ->  MySQL
 ```
 
-## Project Structure
+## Project structure
 
 ```
 src/main/java/com/example/marriagehall/
@@ -52,87 +45,42 @@ src/main/resources/
   static/       index.html, bookings.html, add-booking.html,
                 edit-booking.html, view-booking.html, reports.html,
                 css/style.css, js/app.js
-screenshots/    images used in this README
 ```
 
-## Database & Environment Setup
+## Getting started
 
-1. Install **MySQL 8** and make sure it is running.
-2. The application creates the database `marriage_hall_db` and the bookings table automatically on first start (`spring.jpa.hibernate.ddl-auto=update`). You can also create the database yourself:
-   ```sql
-   CREATE DATABASE marriage_hall_db;
-   ```
-3. Database settings are read from **environment variables**, so no passwords are stored in the code:
+**Prerequisites:** JDK 17+, Maven, MySQL 8
 
-   | Variable | Meaning | Default if not set |
-   |---|---|---|
-   | `DB_URL` | JDBC URL of the database | `jdbc:mysql://localhost:3306/marriage_hall_db?createDatabaseIfNotExist=true&useSSL=false&serverTimezone=UTC&allowPublicKeyRetrieval=true` |
-   | `DB_USERNAME` | MySQL user | `root` |
-   | `DB_PASSWORD` | MySQL password | `root` |
-   | `SERVER_PORT` | Port for the app | `8080` |
-
-   Set them before running. Windows (PowerShell):
-   ```powershell
-   $env:DB_USERNAME="root"
-   $env:DB_PASSWORD="your_mysql_password"
-   ```
-   Linux / macOS:
+1. Clone the repository
    ```bash
-   export DB_USERNAME=root
-   export DB_PASSWORD=your_mysql_password
+   git clone https://github.com/<your-username>/marriage-hall-booking-management.git
+   cd marriage-hall-booking-management
    ```
-4. Database table (created by JPA): `marriage_hall_bookings`
+2. Set your MySQL username and password in `src/main/resources/application.properties`, or use environment variables:
+   `DB_URL`, `DB_USERNAME`, `DB_PASSWORD`. The database and table are created automatically.
+3. Run the application
+   ```bash
+   mvn spring-boot:run
+   ```
+4. Open http://localhost:8080/index.html
 
-   | Column | Type | Rule |
-   |---|---|---|
-   | booking_id | INT | Primary key, auto increment |
-   | customer_name | VARCHAR(100) | Not null |
-   | hall_name | VARCHAR(100) | Not null |
-   | event_date | DATE | Not null |
-   | hall_capacity | INT | Not null |
-   | rent_amount | DECIMAL(10,2) | Not null |
-   | booking_status | VARCHAR(20) | Not null |
-
-## How to Run
-
-**Prerequisites:** JDK 17 or higher, Maven, MySQL 8, Git
-
-```bash
-# 1. Clone the repository
-git clone https://github.com/Ashmi39/Marriage-Hall-Booking-Management.git
-cd Marriage-Hall-Booking-Management
-
-# 2. Set DB_USERNAME and DB_PASSWORD (see the section above)
-
-# 3. Run the application
-mvn spring-boot:run
-```
-
-Then open **http://localhost:8080/index.html** in your browser.
-
-To build a jar instead:
-```bash
-mvn clean package -DskipTests
-java -jar target/marriage-hall-booking-1.0.0.jar
-```
-
-## API Endpoints
+## API endpoints
 
 Base path: `/api/v1/hallbookings`
 
-| Operation | Method and path | Input | Success | Errors |
-|---|---|---|---|---|
-| Add booking | `POST /api/v1/hallbookings` | JSON body | 201 | 400, 409 |
-| List all | `GET /api/v1/hallbookings` | none | 200 | |
-| Next booking ID | `GET /api/v1/hallbookings/next-id` | none | 200 | |
-| Get by ID | `GET /api/v1/hallbookings/{id}` | path `id` | 200 | 404 |
-| Update | `PUT /api/v1/hallbookings/{id}` | path `id` + JSON body | 200 | 400, 404, 409 |
-| Delete | `DELETE /api/v1/hallbookings/{id}` | path `id` | 204 | 404 |
-| Report: date range | `GET /api/v1/hallbookings/reports/dates?start=&end=` | `start`, `end` (yyyy-MM-dd) | 200 | 400 |
-| Report: capacity | `GET /api/v1/hallbookings/reports/capacity?minCapacity=` | `minCapacity` | 200 | 400 |
-| Report: status | `GET /api/v1/hallbookings/reports/status?status=` | `status` | 200 | 400 |
+| Operation | Method and path | Success |
+|---|---|---|
+| Add booking | `POST /api/v1/hallbookings` | 201 |
+| List all | `GET /api/v1/hallbookings` | 200 |
+| Next booking ID | `GET /api/v1/hallbookings/next-id` | 200 |
+| Get by ID | `GET /api/v1/hallbookings/{id}` | 200 |
+| Update | `PUT /api/v1/hallbookings/{id}` | 200 |
+| Delete | `DELETE /api/v1/hallbookings/{id}` | 204 |
+| Report: date range | `GET /api/v1/hallbookings/reports/dates?start=&end=` | 200 |
+| Report: capacity | `GET /api/v1/hallbookings/reports/capacity?minCapacity=` | 200 |
+| Report: status | `GET /api/v1/hallbookings/reports/status?status=` | 200 |
 
-Error codes: `400` invalid input, `404` booking not found, `409` hall already booked on that date.
+Error responses: `400` invalid input, `404` booking not found, `409` hall already booked on that date.
 
 **Sample request body**
 ```json
@@ -146,42 +94,12 @@ Error codes: `400` invalid input, `404` booking not found, `409` hall already bo
 }
 ```
 
-## Validation Rules
+## Validation rules
 
-| Field | Rule |
-|---|---|
-| Customer name | Required, up to 100 characters |
-| Hall name | Required, up to 100 characters |
-| Event date | Required, must be a future date (on edit, checked only when the date is changed) |
-| Hall capacity | Required, greater than 50 |
-| Rent amount | Required, greater than 0 (up to 2 decimals) |
-| Booking status | `CONFIRMED`, `PENDING` or `CANCELLED` |
-| Hall and date | The same hall cannot have two non-cancelled bookings on the same date |
+- Customer name and hall name are required (max 100 characters)
+- Event date must be a future date
+- Hall capacity must be greater than 50
+- Rent amount must be greater than 0
+- Booking status must be `CONFIRMED`, `PENDING` or `CANCELLED`
+- The same hall cannot have two active bookings on the same date
 
-## Live Demo Link
-
-Live URL: https://your-app.onrender.com
-
-## Screenshots
-
-| Dashboard | New Booking (with next ID) |
-|---|---|
-| ![Dashboard](screenshots/dashboard.png) | ![New Booking](screenshots/add-booking.png) |
-
-| Booking Saved (confirmation with ID) | All Bookings |
-|---|---|
-| ![Booking Saved](screenshots/booking-details.png) | ![All Bookings](screenshots/bookings.png) |
-
-| Edit Booking | Delete Confirmation |
-|---|---|
-| ![Edit Booking](screenshots/edit-booking.png) | ![Delete Confirmation](screenshots/delete-confirmation.png) |
-
-| Reports | Database Table (MySQL) |
-|---|---|
-| ![Reports](screenshots/reports.png) | ![Database](screenshots/database.png) |
-
-## Author Details
-
-| Name | USN / Roll Number |
-|---|---|
-| Your Full Name | Your USN |
