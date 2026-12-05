@@ -119,8 +119,8 @@ function formHtml(mode) {
       <div class="id-stub ${mode === 'add' ? 'pending' : ''}" aria-live="polite"><small>Booking ID</small><strong id="idShown">${mode === 'add' ? 'Assigned on save' : '…'}</strong></div>
     </div>
     <div class="col-md-6"><label class="form-label" for="customerName">Customer name</label>
-      <input class="form-control" id="customerName" name="customerName" maxlength="100" pattern="[A-Za-z]+( [A-Za-z]+)*" autocomplete="off" required>
-      <div class="invalid-feedback">Enter the customer's name (letters and spaces only).</div></div>
+      <input class="form-control" id="customerName" name="customerName" maxlength="100" pattern="[A-Za-z]+" autocomplete="off" required>
+      <div class="invalid-feedback">Enter the customer's name (letters only).</div></div>
     <div class="col-md-6"><label class="form-label" for="hallName">Hall name</label>
       <input class="form-control" id="hallName" name="hallName" maxlength="100" required>
       <div class="invalid-feedback">Enter the hall name.</div></div>
@@ -147,22 +147,32 @@ async function pageForm(mode) {
   const form = $('#bookingForm'), id = qs.get('id');
   const fields = ['customerName', 'hallName', 'eventDate', 'hallCapacity', 'rentAmount', 'bookingStatus'];
 
-  /* Customer name: only small and capital letters (and spaces) are accepted while typing.
-     Blocked at the keyboard, on paste, and by a final clean-up on every input. */
+  /* Customer name: ONLY small and capital letters. Wrong characters are blocked while typing,
+     so they never appear in the box (nothing is removed later, at the end). */
   const nameBox = form.customerName;
-  const cleanName = v => v.replace(/[^A-Za-z ]/g, '').replace(/^ +/, '').replace(/ {2,}/g, ' ');
+  const onlyLetters = v => v.replace(/[^A-Za-z]/g, '');
+
+  // 1. Keyboard: the key is cancelled before the character is inserted
   nameBox.addEventListener('keypress', e => {
-    if (e.ctrlKey || e.metaKey || e.key.length > 1) return;       // allow shortcuts and Enter
-    if (!/[A-Za-z ]/.test(e.key)) e.preventDefault();             // digits and symbols never appear
+    if (e.ctrlKey || e.metaKey || e.key.length > 1) return;      // allow shortcuts and Enter
+    if (!/^[A-Za-z]$/.test(e.key)) e.preventDefault();
   });
+
+  // 2. Any insertion (mobile keyboards, drag and drop): cancelled before it happens
+  nameBox.addEventListener('beforeinput', e => {
+    if (e.data && /[^A-Za-z]/.test(e.data)) e.preventDefault();
+  });
+
+  // 3. Paste: only the letters of the pasted text are inserted
   nameBox.addEventListener('paste', e => {
     e.preventDefault();
-    const text = cleanName((e.clipboardData || window.clipboardData).getData('text'));
+    const text = onlyLetters((e.clipboardData || window.clipboardData).getData('text'));
     nameBox.setRangeText(text, nameBox.selectionStart, nameBox.selectionEnd, 'end');
-    nameBox.dispatchEvent(new Event('input'));
   });
-  nameBox.addEventListener('input', () => {                       // safety net (mobile keyboards, drag and drop)
-    const cleaned = cleanName(nameBox.value);
+
+  // 4. Safety net for anything that slips through
+  nameBox.addEventListener('input', () => {
+    const cleaned = onlyLetters(nameBox.value);
     if (cleaned !== nameBox.value) nameBox.value = cleaned;
   });
 
