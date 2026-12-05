@@ -2,6 +2,9 @@
 const API = '/api/v1/hallbookings';
 const $ = (s, r = document) => r.querySelector(s);
 
+/* Halls shown in the Hall name dropdown. Edit this list to match your halls. */
+const HALLS = ['Lotus Hall', 'Rose Hall', 'Jasmine Hall', 'Orchid Hall'];
+
 /* ---------- API ---------- */
 async function api(path = '', opts = {}) {
   const res = await fetch(API + path, { headers: { 'Content-Type': 'application/json' }, ...opts });
@@ -122,8 +125,9 @@ function formHtml(mode) {
       <input class="form-control" id="customerName" name="customerName" maxlength="100" pattern="[A-Za-z]+" autocomplete="off" required>
       <div class="invalid-feedback">Enter the customer's name (letters only).</div></div>
     <div class="col-md-6"><label class="form-label" for="hallName">Hall name</label>
-      <input class="form-control" id="hallName" name="hallName" maxlength="100" required>
-      <div class="invalid-feedback">Enter the hall name.</div></div>
+      <select class="form-select" id="hallName" name="hallName" required>
+        <option value="">-- Select Hall Name --</option>${HALLS.map(h => `<option value="${esc(h)}">${esc(h)}</option>`).join('')}</select>
+      <div class="invalid-feedback">Select a hall.</div></div>
     <div class="col-md-6"><label class="form-label" for="eventDate">Event date</label>
       <input type="date" class="form-control" id="eventDate" name="eventDate" ${mode === 'add' ? `min="${todayISO(1)}"` : ''} required>
       <div class="invalid-feedback">${mode === 'add' ? 'Pick a future date.' : 'Pick an event date.'}</div></div>
@@ -147,35 +151,6 @@ async function pageForm(mode) {
   const form = $('#bookingForm'), id = qs.get('id');
   const fields = ['customerName', 'hallName', 'eventDate', 'hallCapacity', 'rentAmount', 'bookingStatus'];
 
-  /* Customer name: ONLY small and capital letters. Wrong characters are blocked while typing,
-     so they never appear in the box (nothing is removed later, at the end). */
-  const nameBox = form.customerName;
-  const onlyLetters = v => v.replace(/[^A-Za-z]/g, '');
-
-  // 1. Keyboard: the key is cancelled before the character is inserted
-  nameBox.addEventListener('keypress', e => {
-    if (e.ctrlKey || e.metaKey || e.key.length > 1) return;      // allow shortcuts and Enter
-    if (!/^[A-Za-z]$/.test(e.key)) e.preventDefault();
-  });
-
-  // 2. Any insertion (mobile keyboards, drag and drop): cancelled before it happens
-  nameBox.addEventListener('beforeinput', e => {
-    if (e.data && /[^A-Za-z]/.test(e.data)) e.preventDefault();
-  });
-
-  // 3. Paste: only the letters of the pasted text are inserted
-  nameBox.addEventListener('paste', e => {
-    e.preventDefault();
-    const text = onlyLetters((e.clipboardData || window.clipboardData).getData('text'));
-    nameBox.setRangeText(text, nameBox.selectionStart, nameBox.selectionEnd, 'end');
-  });
-
-  // 4. Safety net for anything that slips through
-  nameBox.addEventListener('input', () => {
-    const cleaned = onlyLetters(nameBox.value);
-    if (cleaned !== nameBox.value) nameBox.value = cleaned;
-  });
-
   if (mode === 'add') {
     try {
       const { nextId } = await api('/next-id');
@@ -189,6 +164,8 @@ async function pageForm(mode) {
     try {
       const b = await api('/' + id);
       $('#idShown').textContent = '#' + b.bookingId;
+      if (b.hallName && ![...form.hallName.options].some(o => o.value === b.hallName))
+        form.hallName.add(new Option(b.hallName, b.hallName));   // keep a hall that is not in the list
       fields.forEach(f => form[f].value = b[f]);
     } catch (err) { form.classList.add('d-none'); return showAlert(alerts, 'danger', esc(err.message)); }
   }
@@ -262,3 +239,39 @@ document.addEventListener('DOMContentLoaded', () => {
   renderNav({ home: 'home', list: 'bookings', add: 'add', edit: 'bookings', view: 'bookings', reports: 'reports' }[page]);
   ({ home: pageHome, list: pageList, add: () => pageForm('add'), edit: () => pageForm('edit'), view: pageView, reports: pageReports }[page])();
 });
+
+/* ===== Customer name: small and capital letters only (works on the Add and Edit pages) =====
+   Wrong characters are blocked while typing, so they never appear in the box. */
+(function () {
+  const isNameBox = el => el && el.matches && el.matches('#customerName, input[name="customerName"]');
+  const onlyLetters = v => v.replace(/[^A-Za-z]/g, '');
+
+  // 1. Keyboard: the key is cancelled, so the character never appears
+  document.addEventListener('keypress', e => {
+    if (!isNameBox(e.target)) return;
+    if (e.ctrlKey || e.metaKey || e.key.length > 1) return;   // allow shortcuts and Enter
+    if (!/^[A-Za-z]$/.test(e.key)) e.preventDefault();
+  }, true);
+
+  // 2. Any insertion (mobile keyboards, drag and drop)
+  document.addEventListener('beforeinput', e => {
+    if (!isNameBox(e.target)) return;
+    if (e.data && /[^A-Za-z]/.test(e.data)) e.preventDefault();
+  }, true);
+
+  // 3. Paste: only the letters are inserted
+  document.addEventListener('paste', e => {
+    if (!isNameBox(e.target)) return;
+    e.preventDefault();
+    const box = e.target;
+    const text = onlyLetters((e.clipboardData || window.clipboardData).getData('text'));
+    box.setRangeText(text, box.selectionStart, box.selectionEnd, 'end');
+  }, true);
+
+  // 4. Safety net for anything that slips through
+  document.addEventListener('input', e => {
+    if (!isNameBox(e.target)) return;
+    const cleaned = onlyLetters(e.target.value);
+    if (cleaned !== e.target.value) e.target.value = cleaned;
+  }, true);
+})();
