@@ -118,7 +118,8 @@ Deployed Website: https://marriage-hall-booking-management.onrender.com
 
 ## Author
 
-Ashmi R Poojary (USN: 4AL24CS039)
+**Name:**  Ashmi R Poojary  
+**USN:**   4AL24CS039
 
 
 
